@@ -65,8 +65,8 @@ func TestSummarizeAllocationSetRange_EmptyRangeWithAccumulation(t *testing.T) {
 	if got == nil {
 		t.Fatal("expected an empty summary range, got nil")
 	}
-	if len(got.Allocations) != 0 {
-		t.Fatalf("expected no summary allocations, got %d", len(got.Allocations))
+	if len(got.SummaryAllocationSets) != 0 {
+		t.Fatalf("expected no summary allocation sets, got %d", len(got.SummaryAllocationSets))
 	}
 }
 
