@@ -228,6 +228,32 @@ func trimAllocationSetRangeToRequestWindow(asr *opencost.AllocationSetRange, req
 	return trimmed
 }
 
+// summarizeAllocationSetRange converts allocation sets into their summary
+// representation. Empty ranges are valid results for filtered requests and
+// must be handled before accumulation: Accumulate rejects an empty range
+// because there is no AssetSet to use as its accumulator.
+func summarizeAllocationSetRange(asr *opencost.AllocationSetRange, accumulateBy opencost.AccumulateOption, requestWindow opencost.Window) (*opencost.SummaryAllocationSetRange, error) {
+	if asr == nil || len(asr.Allocations) == 0 {
+		return opencost.NewSummaryAllocationSetRange(), nil
+	}
+
+	if accumulateBy != opencost.AccumulateOptionNone {
+		var err error
+		asr, err = asr.Accumulate(accumulateBy)
+		if err != nil {
+			return nil, err
+		}
+
+		asr = trimAllocationSetRangeToRequestWindow(asr, requestWindow)
+	}
+
+	sasl := make([]*opencost.SummaryAllocationSet, 0, len(asr.Allocations))
+	for _, as := range asr.Allocations {
+		sasl = append(sasl, opencost.NewSummaryAllocationSet(as, nil, nil, false, false))
+	}
+	return opencost.NewSummaryAllocationSetRange(sasl...), nil
+}
+
 // allocationRequestContext returns the context an allocation request computes under. It ends when the client goes
 // away or when the server's write deadline passes, after which the response can no longer be delivered and further
 // computation would be wasted.
@@ -346,23 +372,11 @@ func (a *Accesses) ComputeAllocationHandlerSummary(w http.ResponseWriter, r *htt
 		}
 	}
 
-	// Accumulate, if requested
-	if accumulateBy != opencost.AccumulateOptionNone {
-		asr, err = asr.Accumulate(accumulateBy)
-		if err != nil {
-			proto.WriteError(w, proto.InternalServerError(err.Error()))
-			return
-		}
-
-		asr = trimAllocationSetRangeToRequestWindow(asr, window)
+	sasr, err := summarizeAllocationSetRange(asr, accumulateBy, window)
+	if err != nil {
+		proto.WriteError(w, proto.InternalServerError(err.Error()))
+		return
 	}
-
-	sasl := []*opencost.SummaryAllocationSet{}
-	for _, as := range asr.Allocations {
-		sas := opencost.NewSummaryAllocationSet(as, nil, nil, false, false)
-		sasl = append(sasl, sas)
-	}
-	sasr := opencost.NewSummaryAllocationSetRange(sasl...)
 
 	WriteData(w, sasr, nil)
 }

@@ -54,6 +54,22 @@ func TestParseAggregationProperties_All(t *testing.T) {
 	}
 }
 
+func TestSummarizeAllocationSetRange_EmptyRangeWithAccumulation(t *testing.T) {
+	start := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	window := opencost.NewClosedWindow(start, start.Add(24*time.Hour))
+
+	got, err := summarizeAllocationSetRange(opencost.NewAllocationSetRange(), opencost.AccumulateOptionAll, window)
+	if err != nil {
+		t.Fatalf("empty filtered range should be a successful result: %v", err)
+	}
+	if got == nil {
+		t.Fatal("expected an empty summary range, got nil")
+	}
+	if len(got.Allocations) != 0 {
+		t.Fatalf("expected no summary allocations, got %d", len(got.Allocations))
+	}
+}
+
 func TestResolveAccumulateOption(t *testing.T) {
 	tests := []struct {
 		name       string
